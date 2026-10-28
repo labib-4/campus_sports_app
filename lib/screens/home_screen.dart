@@ -1,16 +1,17 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
 
 import '../models/event_model.dart';
 import '../services/auth_service.dart';
 import '../services/event_service.dart';
 import '../widgets/ask_ai_chat_sheet.dart';
-import '../widgets/event_card_interactions.dart';
-import '../widgets/youtube_player_widget.dart';
+import '../widgets/event_card.dart';
 import 'create_event_screen.dart';
+import 'profile_settings_screen.dart';
+import 'security_settings_screen.dart';
+
+enum _HomeMenuItem { profileSettings, securitySettings }
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -98,15 +99,6 @@ class _HomeScreenState extends State<HomeScreen> {
       pageNumber: nextPageNumber,
       startAfterDocument: _pageDocumentHistory[_currentPage],
     );
-  }
-
-  String _formatDateTime(DateTime dateTime) {
-    final localDate = dateTime.toLocal();
-    final day = localDate.day.toString().padLeft(2, '0');
-    final month = localDate.month.toString().padLeft(2, '0');
-    final hour = localDate.hour.toString().padLeft(2, '0');
-    final minute = localDate.minute.toString().padLeft(2, '0');
-    return '$day/$month/${localDate.year} $hour:$minute';
   }
 
   void _showCommentsBottomSheet(
@@ -259,6 +251,42 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: const Text('Campus Sports'),
         actions: [
+          PopupMenuButton<_HomeMenuItem>(
+            tooltip: 'Account settings',
+            onSelected: (item) {
+              final screen = switch (item) {
+                _HomeMenuItem.profileSettings => const ProfileSettingsScreen(),
+                _HomeMenuItem.securitySettings =>
+                  const SecuritySettingsScreen(),
+              };
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => screen),
+              );
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: _HomeMenuItem.profileSettings,
+                child: Row(
+                  children: [
+                    Icon(Icons.person_outline),
+                    SizedBox(width: 12),
+                    Text('Profile Settings'),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: _HomeMenuItem.securitySettings,
+                child: Row(
+                  children: [
+                    Icon(Icons.lock_outline),
+                    SizedBox(width: 12),
+                    Text('Security Settings'),
+                  ],
+                ),
+              ),
+            ],
+          ),
           IconButton(
             tooltip: 'Ask AI',
             icon: const Icon(Icons.auto_awesome),
@@ -419,251 +447,48 @@ class _HomeScreenState extends State<HomeScreen> {
                                         itemCount: filteredEvents.length,
                                         itemBuilder: (context, index) {
                                           final event = filteredEvents[index];
-                                          final isExpired = DateTime.now()
-                                              .isAfter(
-                                                event.registrationDeadline,
-                                              );
-
-                                          return Card(
-                                            clipBehavior: Clip.antiAlias,
-                                            margin: const EdgeInsets.symmetric(
-                                              horizontal: 12,
-                                              vertical: 8,
-                                            ),
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.stretch,
-                                              children: [
-                                                if (event.imageUrl != null &&
-                                                    event.imageUrl!
-                                                        .trim()
-                                                        .isNotEmpty)
-                                                  Image.network(
-                                                    event.imageUrl!,
-                                                    height: 180,
-                                                    width: double.infinity,
-                                                    fit: BoxFit.cover,
-                                                    errorBuilder:
-                                                        (
-                                                          context,
-                                                          error,
-                                                          stackTrace,
-                                                        ) => const SizedBox(
-                                                          height: 180,
-                                                          child: Center(
-                                                            child: Icon(
-                                                              Icons
-                                                                  .broken_image_outlined,
-                                                            ),
-                                                          ),
-                                                        ),
+                                          return EventCard(
+                                            event: event,
+                                            userId: user.uid,
+                                            eventService: eventService,
+                                            onRegister: () async {
+                                              await eventService
+                                                  .registerForEvent(
+                                                    eventId: event.id,
+                                                    userId: user.uid,
+                                                    studentId:
+                                                        userData['studentId'],
+                                                    department:
+                                                        userData['department'],
+                                                  );
+                                              if (context.mounted) {
+                                                ScaffoldMessenger.of(
+                                                  context,
+                                                ).showSnackBar(
+                                                  SnackBar(
+                                                    content: Text(
+                                                      'Registered for ${event.title}!',
+                                                    ),
                                                   ),
-                                                Padding(
-                                                  padding: const EdgeInsets.all(
-                                                    12.0,
-                                                  ),
-                                                  child: Column(
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment
-                                                            .start,
-                                                    children: [
-                                                      Row(
-                                                        mainAxisAlignment:
-                                                            MainAxisAlignment
-                                                                .spaceBetween,
-                                                        children: [
-                                                          Text(
-                                                            event.title,
-                                                            style:
-                                                                const TextStyle(
-                                                                  fontSize: 18,
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .bold,
-                                                                ),
-                                                          ),
-                                                          Chip(
-                                                            label: Text(
-                                                              event.category,
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                      const SizedBox(height: 6),
-                                                      Text(event.description),
-                                                      const SizedBox(height: 8),
-                                                      EventCardInteractions(
-                                                        event: event,
-                                                        userId: user.uid,
-                                                        eventService:
-                                                            eventService,
-                                                      ),
-                                                      const SizedBox(
-                                                        height: 10,
-                                                      ),
-                                                      Text(
-                                                        'Event date: ${_formatDateTime(event.eventDate)}',
-                                                      ),
-                                                      const SizedBox(height: 4),
-                                                      Text(
-                                                        'Registration deadline: ${_formatDateTime(event.registrationDeadline)}',
-                                                        style: TextStyle(
-                                                          color: isExpired
-                                                              ? Theme.of(
-                                                                      context,
-                                                                    )
-                                                                    .colorScheme
-                                                                    .error
-                                                              : null,
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                        ),
-                                                      ),
-                                                      const SizedBox(
-                                                        height: 12,
-                                                      ),
-                                                      SizedBox(
-                                                        height: 150,
-                                                        child: FlutterMap(
-                                                          options: MapOptions(
-                                                            initialCenter: LatLng(
-                                                              event.latitude ??
-                                                                  22.4707,
-                                                              event.longitude ??
-                                                                  91.7877,
-                                                            ),
-                                                            initialZoom: 15,
-                                                          ),
-                                                          children: [
-                                                            TileLayer(
-                                                              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                                                              userAgentPackageName: 'com.example.campus_sports_app',
-                                                            ),
-                                                            MarkerLayer(
-                                                              markers: [
-                                                                Marker(
-                                                                  point: LatLng(
-                                                                    event.latitude ??
-                                                                        22.4707,
-                                                                    event.longitude ??
-                                                                        91.7877,
-                                                                  ),
-                                                                  width: 40,
-                                                                  height: 40,
-                                                                  child: const Icon(
-                                                                    Icons
-                                                                        .location_on,
-                                                                    color: Colors
-                                                                        .red,
-                                                                    size: 36,
-                                                                  ),
-                                                                ),
-                                                              ],
-                                                            ),
-                                                            const RichAttributionWidget(
-                                                              showFlutterMapAttribution:
-                                                                  false,
-                                                              attributions: [
-                                                                TextSourceAttribution(
-                                                                  'OpenStreetMap contributors',
-                                                                ),
-                                                              ],
-                                                            ),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                      if (event
-                                                              .videoUrl
-                                                              ?.isNotEmpty ==
-                                                          true) ...[
-                                                        const SizedBox(
-                                                          height: 12,
-                                                        ),
-                                                        YouTubePlayerWidget(
-                                                          videoUrl:
-                                                              event.videoUrl!,
-                                                        ),
-                                                      ],
-                                                      const SizedBox(
-                                                        height: 12,
-                                                      ),
-                                                      Row(
-                                                        mainAxisAlignment:
-                                                            MainAxisAlignment
-                                                                .spaceBetween,
-                                                        children: [
-                                                          TextButton.icon(
-                                                            icon: const Icon(
-                                                              Icons
-                                                                  .people_outline,
-                                                            ),
-                                                            label: const Text(
-                                                              'Participants',
-                                                            ),
-                                                            onPressed: () =>
-                                                                _showParticipantsBottomSheet(
-                                                                  context,
-                                                                  event.id,
-                                                                ),
-                                                          ),
-                                                          ElevatedButton(
-                                                            onPressed: isExpired
-                                                                ? null
-                                                                : () async {
-                                                                    await eventService.registerForEvent(
-                                                                      eventId:
-                                                                          event
-                                                                              .id,
-                                                                      userId: user
-                                                                          .uid,
-                                                                      studentId:
-                                                                          userData['studentId'],
-                                                                      department:
-                                                                          userData['department'],
-                                                                    );
-                                                                    if (context
-                                                                        .mounted) {
-                                                                      ScaffoldMessenger.of(
-                                                                        context,
-                                                                      ).showSnackBar(
-                                                                        SnackBar(
-                                                                          content: Text(
-                                                                            'Registered for ${event.title}!',
-                                                                          ),
-                                                                        ),
-                                                                      );
-                                                                    }
-                                                                  },
-                                                            child: Text(
-                                                              isExpired
-                                                                  ? 'Expired'
-                                                                  : 'Register',
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                      const Divider(),
-                                                      Row(
-                                                        children: [
-                                                          IconButton(
-                                                            icon: const Icon(
-                                                              Icons
-                                                                  .comment_outlined,
-                                                            ),
-                                                            onPressed: () =>
-                                                                _showCommentsBottomSheet(
-                                                                  context,
-                                                                  event.id,
-                                                                  userData['studentId'],
-                                                                ),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ],
-                                                  ),
+                                                );
+                                              }
+                                            },
+                                            onParticipants: () =>
+                                                _showParticipantsBottomSheet(
+                                                  context,
+                                                  event.id,
                                                 ),
-                                              ],
+                                            onComments: () =>
+                                                _showCommentsBottomSheet(
+                                                  context,
+                                                  event.id,
+                                                  userData['studentId'],
+                                                ),
+                                            onChanged: () => _loadPage(
+                                              pageNumber: _currentPage,
+                                              startAfterDocument:
+                                                  _pageDocumentHistory[_currentPage -
+                                                      1],
                                             ),
                                           );
                                         },

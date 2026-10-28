@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'package:image_picker/image_picker.dart';
@@ -204,6 +205,7 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
         final eventService = EventService();
         EventModel newEvent = EventModel(
           id: '',
+          userId: FirebaseAuth.instance.currentUser?.uid ?? '',
           title: _titleController.text.trim(),
           category: _selectedCategory,
           description: _descController.text.trim(),

@@ -9,8 +9,7 @@ class AskAiChatSheet extends StatefulWidget {
 }
 
 class _AskAiChatSheetState extends State<AskAiChatSheet> {
-  static const _apiKey =
-      'AQ.Ab8RN6I951X4aWThmMFd4-1dISMSinwokUPWhZie5IepAU_r6w';
+  static const _apiKey = String.fromEnvironment('GEMINI_API_KEY');
   static const _systemPrompt = '''
 You are the assistant for the Campus Sports Registration System. Answer questions
 specifically about using this app: finding and filtering sports events,

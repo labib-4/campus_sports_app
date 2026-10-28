@@ -1,10 +1,61 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+
 import '../models/user_model.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _db = FirebaseFirestore.instance;
+
+  Future<UserModel> getCurrentUserProfile() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw StateError('No authenticated user is available.');
+    }
+
+    final document = await _db.collection('users').doc(user.uid).get();
+    final data = document.data();
+    if (!document.exists || data == null) {
+      throw StateError('The current user profile could not be found.');
+    }
+
+    return UserModel.fromMap(data);
+  }
+
+  Future<void> updateCurrentUserProfile({
+    required String studentId,
+    required String department,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw StateError('No authenticated user is available.');
+    }
+
+    await _db.collection('users').doc(user.uid).update({
+      'studentId': studentId.trim(),
+      'department': department.trim(),
+    });
+  }
+
+  Future<void> updatePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final user = _auth.currentUser;
+    final email = user?.email;
+    if (user == null ||
+        email == null ||
+        !user.providerData.any(
+          (provider) => provider.providerId == EmailAuthProvider.PROVIDER_ID,
+        )) {
+      throw FirebaseAuthException(code: 'provider-not-supported');
+    }
+
+    await user.reauthenticateWithCredential(
+      EmailAuthProvider.credential(email: email, password: currentPassword),
+    );
+    await user.updatePassword(newPassword);
+  }
 
   // Sign Up with Email
   Future<UserCredential?> signUpWithEmail({

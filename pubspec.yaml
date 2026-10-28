@@ -38,12 +38,11 @@ dependencies:
   firebase_auth: ^6.7.0
   cloud_firestore: ^6.10.0
   youtube_player_flutter: ^10.0.1
-  flutter_map: ^8.3.2
-  latlong2: ^0.10.1
   image_picker: ^1.2.3
   http: ^1.6.0
   cloudinary_public: ^0.21.0
   google_generative_ai: ^0.4.7
+  google_maps_flutter: ^2.19.0
 
 dev_dependencies:
   flutter_test:

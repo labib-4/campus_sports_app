@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/event_model.dart';
@@ -9,9 +10,46 @@ import '../models/event_model.dart';
 class EventService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
-  // ১. যে কেউ ইভেন্ট ক্রিয়েট করতে পারবে
   Future<void> createEvent(EventModel event) async {
+    final currentUserId = FirebaseAuth.instance.currentUser?.uid;
+    if (currentUserId == null || event.userId != currentUserId) {
+      throw StateError('You must be signed in to create an event.');
+    }
     await _db.collection('events').add(event.toMap());
+  }
+
+  Future<void> updateEvent({
+    required String eventId,
+    required String title,
+    required String category,
+    required String description,
+  }) async {
+    await _requireEventOwner(eventId);
+    await _db.collection('events').doc(eventId).update({
+      'title': title,
+      'category': category,
+      'description': description,
+    });
+  }
+
+  Future<void> deleteEvent(String eventId) async {
+    await _requireEventOwner(eventId);
+    await _db.collection('events').doc(eventId).delete();
+  }
+
+  Future<void> _requireEventOwner(String eventId) async {
+    final currentUserId = FirebaseAuth.instance.currentUser?.uid;
+    if (currentUserId == null) {
+      throw StateError('You must be signed in to manage an event.');
+    }
+
+    final eventSnapshot = await _db.collection('events').doc(eventId).get();
+    if (!eventSnapshot.exists) {
+      throw StateError('This event no longer exists.');
+    }
+    if (eventSnapshot.data()?['userId'] != currentUserId) {
+      throw StateError('Only the event author can edit or delete this event.');
+    }
   }
 
   Future<String?> uploadEventImage(File imageFile) async {

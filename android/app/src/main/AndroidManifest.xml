@@ -5,6 +5,9 @@
         android:label="campus_sports_app"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="AIzaSyDRgzs300x_enJ2aAveeVlIdOOn7J0kVk" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

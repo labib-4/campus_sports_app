@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 class EventModel {
   final String id;
+  final String userId;
   final String title;
   final String category;
   final String description;
@@ -19,6 +20,7 @@ class EventModel {
 
   EventModel({
     required this.id,
+    required this.userId,
     required this.title,
     required this.category,
     required this.description,
@@ -33,7 +35,7 @@ class EventModel {
     this.dislikes = const [],
     this.ratings = const {},
     this.documentSnapshot,
-  }) : latitude = latitude ?? 22.4707,
+  }) : latitude = latitude ?? 22.4716,
        longitude = longitude ?? 91.7877;
 
   double get averageRating => totalRatings == 0
@@ -59,12 +61,13 @@ class EventModel {
 
     return EventModel(
       id: doc.id,
+      userId: data['userId'] as String? ?? '',
       title: data['title'] ?? '',
       category: data['category'] ?? '',
       description: data['description'] ?? '',
       videoUrl: data['videoUrl'] as String?,
       imageUrl: data['imageUrl'] as String?,
-      latitude: (data['latitude'] as num?)?.toDouble() ?? 22.4707,
+      latitude: (data['latitude'] as num?)?.toDouble() ?? 22.4716,
       longitude: (data['longitude'] as num?)?.toDouble() ?? 91.7877,
       eventDate: eventDate,
       registrationDeadline:
@@ -81,6 +84,7 @@ class EventModel {
 
   Map<String, dynamic> toMap() {
     return {
+      'userId': userId,
       'title': title,
       'category': category,
       'description': description,
