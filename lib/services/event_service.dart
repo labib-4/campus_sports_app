@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/event_model.dart';
@@ -52,13 +53,19 @@ class EventService {
     }
   }
 
+  static const String _defaultImgBbApiKey =
+      '84585e7efb01296a1b5cfd8f4e348a88';
+
   Future<String?> uploadEventImage(File imageFile) async {
     try {
+      const apiKey = String.fromEnvironment(
+        'IMGBB_API_KEY',
+        defaultValue: _defaultImgBbApiKey,
+      );
+
       var request = http.MultipartRequest(
         'POST',
-        Uri.parse(
-          'https://api.imgbb.com/1/upload?key=6d207e02198a847aa98d0a2a901485a5',
-        ),
+        Uri.parse('https://api.imgbb.com/1/upload?key=$apiKey'),
       );
 
       // Only attach the image file, no additional fields
@@ -78,7 +85,7 @@ class EventService {
         );
       }
     } catch (e) {
-      print("Image Upload Error: $e");
+      debugPrint("Image Upload Error: $e");
       rethrow;
     }
   }

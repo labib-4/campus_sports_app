@@ -25,12 +25,6 @@ organizer or campus administration. If asked something unrelated to this
 system, explain that you can help with the Campus Sports Registration System.
 ''';
 
-  late final GenerativeModel _model = GenerativeModel(
-    model: 'gemini-3-flash-preview',
-    apiKey: _apiKey,
-    systemInstruction: Content.system(_systemPrompt),
-  );
-  late final ChatSession _chatSession = _model.startChat();
   final _inputController = TextEditingController();
   final _scrollController = ScrollController();
   final List<_ChatMessage> _messages = [];
