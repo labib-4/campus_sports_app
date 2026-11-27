@@ -2,11 +2,13 @@ import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../models/event_model.dart';
 import '../services/event_service.dart';
+import '../theme/app_theme.dart';
 
 class CreateEventScreen extends StatefulWidget {
   const CreateEventScreen({super.key});
@@ -255,7 +257,10 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Create New Sports Event')),
       body: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.base,
+        ),
         child: Form(
           key: _formKey,
           child: ListView(
@@ -264,10 +269,14 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
                 controller: _titleController,
                 decoration: const InputDecoration(
                   labelText: 'Event Title (e.g., CSEPL 2026)',
+                  prefixIcon: Icon(Icons.title),
                 ),
                 validator: (val) => val!.isEmpty ? 'Enter title' : null,
-              ),
-              const SizedBox(height: 12),
+              )
+                  .animate()
+                  .fadeIn(duration: 350.ms)
+                  .slideY(begin: 0.05, end: 0),
+              const SizedBox(height: AppSpacing.base),
               DropdownButtonFormField<String>(
                 initialValue: _selectedCategory,
                 items: _categories
@@ -276,31 +285,58 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
                     )
                     .toList(),
                 onChanged: (val) => setState(() => _selectedCategory = val!),
-                decoration: const InputDecoration(labelText: 'Category'),
-              ),
-              const SizedBox(height: 12),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.event),
-                title: const Text('Event Start Date & Time'),
-                subtitle: Text(_formatDateTime(_eventDate)),
-                trailing: const Icon(Icons.edit_calendar),
-                onTap: () => _pickDateTime(isDeadline: false),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.event_available),
-                title: const Text('Registration Deadline'),
-                subtitle: Text(_formatDateTime(_registrationDeadline)),
-                trailing: const Icon(Icons.edit_calendar),
-                onTap: () => _pickDateTime(isDeadline: true),
-              ),
-              const SizedBox(height: 12),
+                decoration: const InputDecoration(
+                  labelText: 'Category',
+                  prefixIcon: Icon(Icons.category_outlined),
+                ),
+              )
+                  .animate()
+                  .fadeIn(delay: 50.ms, duration: 350.ms)
+                  .slideY(begin: 0.05, end: 0),
+              const SizedBox(height: AppSpacing.base),
+              Container(
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: AppRadius.roundedMd,
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.event, color: AppColors.primary),
+                      title: const Text(
+                        'Event Start Date & Time',
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                      ),
+                      subtitle: Text(_formatDateTime(_eventDate)),
+                      trailing: const Icon(Icons.edit_calendar, size: 20),
+                      onTap: () => _pickDateTime(isDeadline: false),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.event_available, color: AppColors.secondary),
+                      title: const Text(
+                        'Registration Deadline',
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                      ),
+                      subtitle: Text(_formatDateTime(_registrationDeadline)),
+                      trailing: const Icon(Icons.edit_calendar, size: 20),
+                      onTap: () => _pickDateTime(isDeadline: true),
+                    ),
+                  ],
+                ),
+              )
+                  .animate()
+                  .fadeIn(delay: 100.ms, duration: 350.ms)
+                  .slideY(begin: 0.05, end: 0),
+              const SizedBox(height: AppSpacing.base),
               TextFormField(
                 controller: _descController,
                 maxLines: 3,
                 decoration: InputDecoration(
                   labelText: 'Description',
+                  alignLabelWithHint: true,
+                  prefixIcon: const Icon(Icons.description_outlined),
                   suffixIcon: IconButton(
                     tooltip: 'Generate with AI',
                     onPressed:
@@ -315,31 +351,41 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
                             height: 20,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.auto_awesome),
+                        : const Icon(Icons.auto_awesome, color: AppColors.primary),
                   ),
                 ),
                 validator: (val) => val!.isEmpty ? 'Enter description' : null,
-              ),
-              const SizedBox(height: 12),
+              )
+                  .animate()
+                  .fadeIn(delay: 150.ms, duration: 350.ms)
+                  .slideY(begin: 0.05, end: 0),
+              const SizedBox(height: AppSpacing.base),
               TextFormField(
                 controller: _videoUrlController,
                 keyboardType: TextInputType.url,
                 decoration: const InputDecoration(
                   labelText: 'YouTube Video URL (optional)',
+                  prefixIcon: Icon(Icons.smart_display_outlined),
                 ),
-              ),
-              const SizedBox(height: 12),
+              )
+                  .animate()
+                  .fadeIn(delay: 200.ms, duration: 350.ms)
+                  .slideY(begin: 0.05, end: 0),
+              const SizedBox(height: AppSpacing.base),
               OutlinedButton.icon(
                 onPressed: _isLoading || _isUploadingImage
                     ? null
                     : _pickBannerImage,
                 icon: const Icon(Icons.image_outlined),
                 label: const Text('Choose Banner Image'),
-              ),
+              )
+                  .animate()
+                  .fadeIn(delay: 250.ms, duration: 350.ms)
+                  .slideY(begin: 0.05, end: 0),
               if (_selectedImage != null) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: AppRadius.roundedMd,
                   child: Image.file(
                     _selectedImage!,
                     width: double.infinity,
@@ -347,6 +393,7 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
                     fit: BoxFit.cover,
                   ),
                 ),
+                const SizedBox(height: AppSpacing.sm),
                 OutlinedButton.icon(
                   onPressed:
                       _isLoading ||
@@ -382,55 +429,71 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
                             _selectedImage = null;
                             _uploadedImageUrl = null;
                           }),
-                    icon: const Icon(Icons.delete_outline),
-                    label: const Text('Remove image'),
+                    icon: const Icon(Icons.delete_outline, color: AppColors.error),
+                    label: const Text(
+                      'Remove image',
+                      style: TextStyle(color: AppColors.error),
+                    ),
                   ),
                 ),
               ],
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _latitudeController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                  signed: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Latitude (optional)',
-                  hintText: 'Default: 22.4707',
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) return null;
-                  final latitude = double.tryParse(value.trim());
-                  if (latitude == null || latitude < -90 || latitude > 90) {
-                    return 'Enter a latitude between -90 and 90';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _longitudeController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                  signed: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Longitude (optional)',
-                  hintText: 'Default: 91.7877',
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) return null;
-                  final longitude = double.tryParse(value.trim());
-                  if (longitude == null ||
-                      longitude < -180 ||
-                      longitude > 180) {
-                    return 'Enter a longitude between -180 and 180';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 20),
-              ElevatedButton(
+              const SizedBox(height: AppSpacing.base),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _latitudeController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                        signed: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Latitude',
+                        hintText: '22.4707',
+                        prefixIcon: Icon(Icons.location_on_outlined),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) return null;
+                        final latitude = double.tryParse(value.trim());
+                        if (latitude == null || latitude < -90 || latitude > 90) {
+                          return 'Between -90 and 90';
+                        }
+                        return null;
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _longitudeController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                        signed: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Longitude',
+                        hintText: '91.7877',
+                        prefixIcon: Icon(Icons.map_outlined),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) return null;
+                        final longitude = double.tryParse(value.trim());
+                        if (longitude == null ||
+                            longitude < -180 ||
+                            longitude > 180) {
+                          return 'Between -180 and 180';
+                        }
+                        return null;
+                      },
+                    ),
+                  ),
+                ],
+              )
+                  .animate()
+                  .fadeIn(delay: 300.ms, duration: 350.ms)
+                  .slideY(begin: 0.05, end: 0),
+              const SizedBox(height: AppSpacing.xxl),
+              FilledButton(
                 onPressed: _isLoading || _isUploadingImage
                     ? null
                     : _submitEvent,
@@ -438,10 +501,16 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
                     ? const SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       )
                     : const Text('Publish Event'),
-              ),
+              )
+                  .animate()
+                  .fadeIn(delay: 350.ms, duration: 350.ms)
+                  .slideY(begin: 0.08, end: 0),
             ],
           ),
         ),

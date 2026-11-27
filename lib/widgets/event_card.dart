@@ -1,9 +1,12 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../models/event_model.dart';
 import '../screens/event_map_screen.dart';
 import '../services/event_service.dart';
+import '../services/pdf_receipt_service.dart';
+import '../theme/app_theme.dart';
 import 'event_card_interactions.dart';
 import 'youtube_player_widget.dart';
 
@@ -214,10 +217,15 @@ class _EventCardState extends State<EventCard> {
 
     return Card(
       clipBehavior: Clip.antiAlias,
-      elevation: 2,
-      shadowColor: colorScheme.shadow.withValues(alpha: 0.12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.roundedLg,
+        side: const BorderSide(color: AppColors.border, width: 1),
+      ),
+      margin: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.base,
+        vertical: AppSpacing.sm,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -365,9 +373,45 @@ class _EventCardState extends State<EventCard> {
                       icon: const Icon(Icons.comment_outlined),
                       label: const Text('Comments'),
                     ),
-                    FilledButton(
-                      onPressed: isExpired ? null : widget.onRegister,
-                      child: Text(isExpired ? 'Expired' : 'Register'),
+                    StreamBuilder<DocumentSnapshot>(
+                      stream: FirebaseFirestore.instance
+                          .collection('events')
+                          .doc(widget.event.id)
+                          .collection('registrations')
+                          .doc(widget.userId)
+                          .snapshots(),
+                      builder: (context, regSnap) {
+                        final isRegistered =
+                            regSnap.hasData && regSnap.data!.exists;
+
+                        if (isRegistered) {
+                          return OutlinedButton.icon(
+                            icon: const Icon(Icons.receipt_outlined, size: 16),
+                            label: const Text('Receipt'),
+                            onPressed: () async {
+                              final receipt =
+                                  await widget.eventService.getReceiptForEvent(
+                                    widget.event.id,
+                                    widget.userId,
+                                  );
+                              if (receipt != null && context.mounted) {
+                                await PdfReceiptService()
+                                    .downloadAndOpenReceipt(
+                                      context: context,
+                                      receipt: receipt,
+                                    );
+                              } else if (context.mounted) {
+                                widget.onRegister();
+                              }
+                            },
+                          );
+                        }
+
+                        return FilledButton(
+                          onPressed: isExpired ? null : widget.onRegister,
+                          child: Text(isExpired ? 'Expired' : 'Register'),
+                        );
+                      },
                     ),
                   ],
                 ),

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_generative_ai/google_generative_ai.dart';
+
+import '../theme/app_theme.dart';
 
 class AskAiChatSheet extends StatefulWidget {
   const AskAiChatSheet({super.key});
@@ -122,12 +125,37 @@ system, explain that you can help with the Campus Sports Registration System.
                 ),
               Expanded(
                 child: _messages.isEmpty
-                    ? const Center(
-                        child: Text(
-                          'Ask about event registration, participants, ratings, or sports categories.',
-                          textAlign: TextAlign.center,
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(AppSpacing.base),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryContainer,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.auto_awesome,
+                                size: 36,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 32),
+                              child: Text(
+                                'Ask about sports event registration, participants, schedules, or categories.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      )
+                      ).animate().fadeIn(duration: 350.ms)
                     : ListView.builder(
                         controller: _scrollController,
                         padding: const EdgeInsets.symmetric(vertical: 12),
@@ -159,25 +187,33 @@ system, explain that you can help with the Campus Sports Registration System.
                                     MediaQuery.sizeOf(context).width * 0.78,
                               ),
                               margin: const EdgeInsets.symmetric(vertical: 5),
-                              padding: const EdgeInsets.all(12),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.base,
+                                vertical: AppSpacing.md,
+                              ),
                               decoration: BoxDecoration(
                                 color: message.isUser
-                                    ? Theme.of(context).colorScheme.primary
-                                    : Theme.of(context)
-                                          .colorScheme
-                                          .surfaceContainerHighest,
-                                borderRadius: BorderRadius.circular(14),
+                                    ? AppColors.primary
+                                    : AppColors.surfaceVariant,
+                                borderRadius: BorderRadius.circular(16),
+                                border: message.isUser
+                                    ? null
+                                    : Border.all(color: AppColors.border),
                               ),
                               child: Text(
                                 message.text,
                                 style: TextStyle(
                                   color: message.isUser
-                                      ? Theme.of(context).colorScheme.onPrimary
-                                      : null,
+                                      ? Colors.white
+                                      : AppColors.textPrimary,
+                                  height: 1.4,
                                 ),
                               ),
                             ),
-                          );
+                          )
+                              .animate()
+                              .fadeIn(duration: 250.ms)
+                              .slideY(begin: 0.08, end: 0);
                         },
                       ),
               ),

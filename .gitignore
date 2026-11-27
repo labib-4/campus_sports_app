@@ -11,6 +11,9 @@
 .svn/
 .swiftpm/
 migrate_working_dir/
+*.bak
+*.tmp
+*.orig
 
 # IntelliJ related
 *.iml
@@ -18,15 +21,50 @@ migrate_working_dir/
 *.iws
 .idea/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
+# VS Code
 #.vscode/
+
+# Environment files & Local Secrets
+.env
+.env.*
+!.env.example
+*.env
+*.secret
+secrets.json
+
+# Android keystores, signing keys & properties
+*.jks
+*.keystore
+*.p12
+*.key
+*.pem
+**/android/key.properties
+**/android/local.properties
+android/key.properties
+android/local.properties
+.gradle/
+**/android/.gradle/
+/android/app/debug
+/android/app/profile
+/android/app/release
+android/app/build/
+
+# iOS build & signing artifacts
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/app.flx
+**/ios/Flutter/app.zip
+**/ios/Flutter/flutter_assets/
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/profile
+**/ios/debug
+**/ios/release
 
 # Flutter/Dart/Pub related
 **/doc/api/
 **/ios/Flutter/.last_build_id
 .dart_tool/
+.flutter-plugins
 .flutter-plugins-dependencies
 .pub-cache/
 .pub/
@@ -38,11 +76,6 @@ app.*.symbols
 
 # Obfuscation related
 app.*.map.json
-
-# Android Studio will place build artifacts here
-/android/app/debug
-/android/app/profile
-/android/app/release
 
 # Widget Preview related
 .widget_preview/

@@ -1,20 +1,26 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 
 import '../models/event_model.dart';
 import '../services/auth_service.dart';
 import '../services/event_service.dart';
+import '../services/pdf_receipt_service.dart';
+import '../theme/app_theme.dart';
 import '../widgets/ask_ai_chat_sheet.dart';
 import '../widgets/event_card.dart';
+import '../widgets/realtime_ml_prediction_card.dart';
 import 'create_event_screen.dart';
 import 'profile_settings_screen.dart';
 import 'security_settings_screen.dart';
 
-enum _HomeMenuItem { profileSettings, securitySettings }
+enum _HomeMenuItem { profileSettings, securitySettings, signOut }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.onNavigateTab});
+
+  final void Function(int index)? onNavigateTab;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -254,15 +260,34 @@ class _HomeScreenState extends State<HomeScreen> {
           PopupMenuButton<_HomeMenuItem>(
             tooltip: 'Account settings',
             onSelected: (item) {
+              if (item == _HomeMenuItem.signOut) {
+                authService.confirmAndSignOut(context);
+                return;
+              }
+              if (widget.onNavigateTab != null) {
+                switch (item) {
+                  case _HomeMenuItem.profileSettings:
+                    widget.onNavigateTab!(1);
+                    return;
+                  case _HomeMenuItem.securitySettings:
+                    widget.onNavigateTab!(2);
+                    return;
+                  case _HomeMenuItem.signOut:
+                    return;
+                }
+              }
               final screen = switch (item) {
                 _HomeMenuItem.profileSettings => const ProfileSettingsScreen(),
                 _HomeMenuItem.securitySettings =>
                   const SecuritySettingsScreen(),
+                _HomeMenuItem.signOut => null,
               };
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => screen),
-              );
+              if (screen != null) {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => screen),
+                );
+              }
             },
             itemBuilder: (context) => const [
               PopupMenuItem(
@@ -285,6 +310,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
+              PopupMenuDivider(),
+              PopupMenuItem(
+                value: _HomeMenuItem.signOut,
+                child: Row(
+                  children: [
+                    Icon(Icons.logout, color: Colors.red),
+                    SizedBox(width: 12),
+                    Text('Log Out', style: TextStyle(color: Colors.red)),
+                  ],
+                ),
+              ),
             ],
           ),
           IconButton(
@@ -298,8 +334,9 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
           IconButton(
+            tooltip: 'Sign Out',
             icon: const Icon(Icons.logout),
-            onPressed: () async => await authService.signOut(),
+            onPressed: () => authService.confirmAndSignOut(context),
           ),
         ],
       ),
@@ -315,7 +352,7 @@ class _HomeScreenState extends State<HomeScreen> {
           icon: const Icon(Icons.add),
           label: const Text('Create Event'),
         ),
-      ),
+      ).animate().scale(delay: 250.ms, duration: 400.ms, curve: Curves.easeOutBack),
       body: user == null
           ? const Center(child: Text('No User Found'))
           : FutureBuilder<DocumentSnapshot>(
@@ -336,13 +373,73 @@ class _HomeScreenState extends State<HomeScreen> {
                 return Column(
                   children: [
                     Card(
-                      margin: const EdgeInsets.all(12),
-                      color: Colors.deepPurple.shade50,
-                      child: ListTile(
-                        title: Text('Welcome, ${userData['studentId']}'),
-                        subtitle: Text('Dept: ${userData['department']}'),
+                      margin: const EdgeInsets.fromLTRB(
+                        AppSpacing.base,
+                        AppSpacing.sm,
+                        AppSpacing.base,
+                        AppSpacing.md,
                       ),
-                    ),
+                      color: AppColors.primaryContainer.withValues(alpha: 0.6),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: AppRadius.roundedLg,
+                        side: BorderSide(
+                          color: AppColors.primary.withValues(alpha: 0.15),
+                          width: 1,
+                        ),
+                      ),
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.base,
+                          vertical: AppSpacing.xs,
+                        ),
+                        leading: CircleAvatar(
+                          backgroundColor: AppColors.primary.withValues(alpha: 0.15),
+                          foregroundColor: AppColors.primary,
+                          backgroundImage: (userData['photoUrl'] != null &&
+                                  (userData['photoUrl'] as String).isNotEmpty)
+                              ? NetworkImage(userData['photoUrl'] as String)
+                              : null,
+                          child: (userData['photoUrl'] == null ||
+                                  (userData['photoUrl'] as String).isEmpty)
+                              ? Text(
+                                  ((userData['name'] as String?)?.isNotEmpty == true
+                                          ? (userData['name'] as String)[0]
+                                          : (userData['studentId'] as String?)?.isNotEmpty == true
+                                              ? (userData['studentId'] as String)[0]
+                                              : 'U')
+                                      .toUpperCase(),
+                                  style: const TextStyle(fontWeight: FontWeight.bold),
+                                )
+                              : null,
+                        ),
+                        title: Text(
+                          (userData['name'] as String?)?.trim().isNotEmpty == true
+                              ? 'Welcome, ${userData['name']}'
+                              : (userData['username'] as String?)?.trim().isNotEmpty == true
+                                  ? 'Welcome, @${userData['username']}'
+                                  : 'Welcome, ${userData['studentId']}',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          (userData['username'] as String?)?.trim().isNotEmpty == true &&
+                                  (userData['name'] as String?)?.trim().isNotEmpty == true
+                              ? '@${userData['username']} • Dept: ${userData['department']}'
+                              : 'Dept: ${userData['department']}',
+                          style: const TextStyle(color: AppColors.textSecondary),
+                        ),
+                        trailing: widget.onNavigateTab != null
+                            ? IconButton(
+                                tooltip: 'View Profile',
+                                icon: const Icon(Icons.arrow_forward_ios, size: 16),
+                                onPressed: () => widget.onNavigateTab!(1),
+                              )
+                            : null,
+                      ),
+                    )
+                        .animate()
+                        .fadeIn(duration: 400.ms, curve: Curves.easeOutCubic)
+                        .slideY(begin: -0.08, end: 0, curve: Curves.easeOutCubic),
+                    const RealtimeMLPredictionCard(),
                     Expanded(
                       child: Builder(
                         builder: (context) {
@@ -368,17 +465,17 @@ class _HomeScreenState extends State<HomeScreen> {
                             children: [
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(
-                                  12,
+                                  AppSpacing.base,
                                   0,
-                                  12,
-                                  8,
+                                  AppSpacing.base,
+                                  AppSpacing.sm,
                                 ),
                                 child: TextField(
                                   onChanged: (value) =>
                                       setState(() => _searchQuery = value),
                                   decoration: InputDecoration(
-                                    hintText: 'Search events',
-                                    prefixIcon: const Icon(Icons.search),
+                                    hintText: 'Search sports events...',
+                                    prefixIcon: const Icon(Icons.search, size: 20),
                                     suffixIcon: _searchQuery.isEmpty
                                         ? null
                                         : IconButton(
@@ -386,19 +483,21 @@ class _HomeScreenState extends State<HomeScreen> {
                                             onPressed: () => setState(
                                               () => _searchQuery = '',
                                             ),
-                                            icon: const Icon(Icons.clear),
+                                            icon: const Icon(Icons.clear, size: 18),
                                           ),
-                                    border: const OutlineInputBorder(),
                                     isDense: true,
                                   ),
                                 ),
-                              ),
+                              )
+                                  .animate()
+                                  .fadeIn(delay: 100.ms, duration: 350.ms)
+                                  .slideY(begin: 0.05, end: 0),
                               SizedBox(
-                                height: 48,
+                                height: 44,
                                 child: ListView(
                                   scrollDirection: Axis.horizontal,
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
+                                    horizontal: AppSpacing.base,
                                   ),
                                   children: ['All', ..._categories].map((
                                     category,
@@ -415,21 +514,37 @@ class _HomeScreenState extends State<HomeScreen> {
                                     );
                                   }).toList(),
                                 ),
-                              ),
+                              )
+                                  .animate()
+                                  .fadeIn(delay: 150.ms, duration: 350.ms),
+                              const SizedBox(height: AppSpacing.xs),
                               Expanded(
                                 child: filteredEvents.isEmpty
                                     ? Center(
                                         child: Column(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
+                                            Icon(
+                                              Icons.sports_outlined,
+                                              size: 56,
+                                              color: AppColors.textMuted
+                                                  .withValues(alpha: 0.6),
+                                            ),
+                                            const SizedBox(height: AppSpacing.md),
                                             Text(
                                               _eventLoadError != null
                                                   ? 'Could not load events.'
                                                   : events.isEmpty
                                                   ? 'No active sports events found.'
                                                   : 'No events match your search.',
+                                              style: const TextStyle(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w500,
+                                                color: AppColors.textSecondary,
+                                              ),
                                             ),
-                                            if (_eventLoadError != null)
+                                            if (_eventLoadError != null) ...[
+                                              const SizedBox(height: AppSpacing.sm),
                                               TextButton.icon(
                                                 onPressed: () => _loadPage(
                                                   pageNumber: _currentPage,
@@ -440,9 +555,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                                 icon: const Icon(Icons.refresh),
                                                 label: const Text('Retry'),
                                               ),
+                                            ],
                                           ],
                                         ),
-                                      )
+                                      ).animate().fadeIn(duration: 350.ms)
                                     : ListView.builder(
                                         itemCount: filteredEvents.length,
                                         itemBuilder: (context, index) {
@@ -452,22 +568,33 @@ class _HomeScreenState extends State<HomeScreen> {
                                             userId: user.uid,
                                             eventService: eventService,
                                             onRegister: () async {
-                                              await eventService
-                                                  .registerForEvent(
-                                                    eventId: event.id,
-                                                    userId: user.uid,
-                                                    studentId:
-                                                        userData['studentId'],
-                                                    department:
-                                                        userData['department'],
-                                                  );
+                                              final outcome = await eventService.registerForEvent(
+                                                eventId: event.id,
+                                                userId: user.uid,
+                                                studentId: userData['studentId'] ?? '',
+                                                department: userData['department'] ?? '',
+                                                userName: (userData['name'] as String?)?.isNotEmpty == true
+                                                    ? userData['name']
+                                                    : (userData['username'] as String?)?.isNotEmpty == true
+                                                        ? userData['username']
+                                                        : null,
+                                                userEmail: user.email ?? userData['emailOrPhone'],
+                                                eventTitle: event.title,
+                                                eventCategory: event.category,
+                                                eventDate: event.eventDate,
+                                              );
                                               if (context.mounted) {
-                                                ScaffoldMessenger.of(
-                                                  context,
-                                                ).showSnackBar(
+                                                ScaffoldMessenger.of(context).showSnackBar(
                                                   SnackBar(
-                                                    content: Text(
-                                                      'Registered for ${event.title}!',
+                                                    content: Text(outcome.message),
+                                                    action: SnackBarAction(
+                                                      label: 'PDF Receipt',
+                                                      onPressed: () {
+                                                        PdfReceiptService().downloadAndOpenReceipt(
+                                                          context: context,
+                                                          receipt: outcome.receipt,
+                                                        );
+                                                      },
                                                     ),
                                                   ),
                                                 );
@@ -490,7 +617,20 @@ class _HomeScreenState extends State<HomeScreen> {
                                                   _pageDocumentHistory[_currentPage -
                                                       1],
                                             ),
-                                          );
+                                          )
+                                              .animate(
+                                                delay: (index * 75).ms,
+                                              )
+                                              .fadeIn(
+                                                duration: 400.ms,
+                                                curve: Curves.easeOutCubic,
+                                              )
+                                              .slideY(
+                                                begin: 0.08,
+                                                end: 0,
+                                                duration: 400.ms,
+                                                curve: Curves.easeOutCubic,
+                                              );
                                         },
                                       ),
                               ),
@@ -510,47 +650,90 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(
-                                  12,
-                                  4,
-                                  12,
-                                  8,
+                                  AppSpacing.base,
+                                  AppSpacing.xs,
+                                  AppSpacing.base,
+                                  AppSpacing.sm,
                                 ),
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    ElevatedButton(
-                                      onPressed:
-                                          _currentPage == 1 || _isLoadingEvents
-                                          ? null
-                                          : _goToPreviousPage,
-                                      child: const Text('Previous'),
-                                    ),
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text('Page $_currentPage'),
-                                        if (_isLoadingEvents) ...[
-                                          const SizedBox(width: 8),
-                                          const SizedBox(
-                                            width: 16,
-                                            height: 16,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.sm,
+                                    vertical: AppSpacing.xs,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surface,
+                                    borderRadius: AppRadius.roundedMd,
+                                    border: Border.all(color: AppColors.border),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      OutlinedButton(
+                                        onPressed:
+                                            _currentPage == 1 || _isLoadingEvents
+                                            ? null
+                                            : _goToPreviousPage,
+                                        style: OutlinedButton.styleFrom(
+                                          visualDensity: VisualDensity.compact,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: AppSpacing.md,
+                                          ),
+                                        ),
+                                        child: const Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(Icons.chevron_left, size: 18),
+                                            SizedBox(width: 4),
+                                            Text('Prev'),
+                                          ],
+                                        ),
+                                      ),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            'Page $_currentPage',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 13,
                                             ),
                                           ),
+                                          if (_isLoadingEvents) ...[
+                                            const SizedBox(width: AppSpacing.sm),
+                                            const SizedBox(
+                                              width: 14,
+                                              height: 14,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            ),
+                                          ],
                                         ],
-                                      ],
-                                    ),
-                                    ElevatedButton(
-                                      onPressed:
-                                          _events.length < _eventPageSize ||
-                                              _isLoadingEvents
-                                          ? null
-                                          : _goToNextPage,
-                                      child: const Text('Next'),
-                                    ),
-                                  ],
+                                      ),
+                                      OutlinedButton(
+                                        onPressed:
+                                            _events.length < _eventPageSize ||
+                                                _isLoadingEvents
+                                            ? null
+                                            : _goToNextPage,
+                                        style: OutlinedButton.styleFrom(
+                                          visualDensity: VisualDensity.compact,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: AppSpacing.md,
+                                          ),
+                                        ),
+                                        child: const Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text('Next'),
+                                            SizedBox(width: 4),
+                                            Icon(Icons.chevron_right, size: 18),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ],

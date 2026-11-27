@@ -7,6 +7,21 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/event_model.dart';
+import '../models/receipt_model.dart';
+
+class RegistrationOutcome {
+  final bool isSuccess;
+  final bool isAlreadyRegistered;
+  final ReceiptModel receipt;
+  final String message;
+
+  const RegistrationOutcome({
+    required this.isSuccess,
+    required this.isAlreadyRegistered,
+    required this.receipt,
+    required this.message,
+  });
+}
 
 class EventService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -113,23 +128,151 @@ class EventService {
     return snapshot.docs.map(EventModel.fromFirestore).toList();
   }
 
-  // ৩. প্লেয়ার রেজিস্ট্রেশন
-  Future<void> registerForEvent({
+  // ৩. প্লেয়ার রেজিস্ট্রেশন ও রসিদ তৈরি (Check duplicate, save to users/{uid}/receipts)
+  Future<RegistrationOutcome> registerForEvent({
     required String eventId,
     required String userId,
     required String studentId,
     required String department,
+    String? userName,
+    String? userEmail,
+    String? eventTitle,
+    String? eventCategory,
+    String? eventVenue,
+    DateTime? eventDate,
   }) async {
-    await _db
+    // 1. Check if user is already registered for this event
+    final existingRegistration = await _db
         .collection('events')
         .doc(eventId)
         .collection('registrations')
         .doc(userId)
-        .set({
-          'studentId': studentId,
-          'department': department,
-          'registeredAt': FieldValue.serverTimestamp(),
-        });
+        .get();
+
+    if (existingRegistration.exists) {
+      // Check for saved receipt in user profile
+      final existingReceipt = await getReceiptForEvent(eventId, userId);
+      if (existingReceipt != null) {
+        return RegistrationOutcome(
+          isSuccess: false,
+          isAlreadyRegistered: true,
+          receipt: existingReceipt,
+          message: 'You are already registered for this event.',
+        );
+      }
+    }
+
+    // 2. Fetch event metadata if not passed directly
+    String resolvedTitle = eventTitle ?? 'Campus Sports Event';
+    String resolvedCategory = eventCategory ?? 'General';
+    String resolvedVenue = eventVenue ?? 'University Sports Ground';
+    DateTime? resolvedEventDate = eventDate;
+
+    if (eventTitle == null || eventCategory == null) {
+      try {
+        final eventDoc = await _db.collection('events').doc(eventId).get();
+        if (eventDoc.exists) {
+          final eventData = eventDoc.data() ?? {};
+          resolvedTitle = eventData['title'] as String? ?? resolvedTitle;
+          resolvedCategory = eventData['category'] as String? ?? resolvedCategory;
+          final dateVal = eventData['eventDate'];
+          if (dateVal is Timestamp) {
+            resolvedEventDate = dateVal.toDate();
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 3. Generate unique Receipt ID
+    final now = DateTime.now();
+    final userSuffix = userId.length >= 4 ? userId.substring(0, 4).toUpperCase() : userId.toUpperCase();
+    final receiptId = 'REC-${now.millisecondsSinceEpoch.toRadixString(36).toUpperCase()}-$userSuffix';
+
+    final resolvedEmail = userEmail?.isNotEmpty == true
+        ? userEmail!
+        : FirebaseAuth.instance.currentUser?.email ?? 'student@campus.edu';
+    final resolvedName = userName?.isNotEmpty == true
+        ? userName!
+        : FirebaseAuth.instance.currentUser?.displayName ?? 'Student Athlete';
+
+    final receipt = ReceiptModel(
+      receiptId: receiptId,
+      eventId: eventId,
+      eventTitle: resolvedTitle,
+      eventCategory: resolvedCategory,
+      eventVenue: resolvedVenue,
+      eventDate: resolvedEventDate,
+      userId: userId,
+      userName: resolvedName,
+      userEmail: resolvedEmail,
+      studentId: studentId,
+      department: department,
+      registeredAt: now,
+      status: 'Confirmed',
+    );
+
+    // 4. Batch commit: event registration record + user receipt document
+    final batch = _db.batch();
+
+    final eventRegRef = _db
+        .collection('events')
+        .doc(eventId)
+        .collection('registrations')
+        .doc(userId);
+    batch.set(eventRegRef, {
+      'studentId': studentId,
+      'department': department,
+      'receiptId': receiptId,
+      'registeredAt': FieldValue.serverTimestamp(),
+    });
+
+    final userReceiptRef = _db
+        .collection('users')
+        .doc(userId)
+        .collection('receipts')
+        .doc(receiptId);
+    batch.set(userReceiptRef, receipt.toMap());
+
+    await batch.commit();
+
+    return RegistrationOutcome(
+      isSuccess: true,
+      isAlreadyRegistered: false,
+      receipt: receipt,
+      message: 'Successfully registered for $resolvedTitle!',
+    );
+  }
+
+  // ৪. ইউজারের সমস্ত রসিদ স্ট্রিম
+  Stream<List<ReceiptModel>> getUserReceipts(String userId) {
+    return _db
+        .collection('users')
+        .doc(userId)
+        .collection('receipts')
+        .orderBy('registeredAt', descending: true)
+        .snapshots()
+        .map((snapshot) =>
+            snapshot.docs.map(ReceiptModel.fromFirestore).toList());
+  }
+
+  // ৫. নির্দিষ্ট ইভেন্টের রসিদ অনুসন্ধান
+  Future<ReceiptModel?> getReceiptForEvent(String eventId, String userId) async {
+    try {
+      final query = await _db
+          .collection('users')
+          .doc(userId)
+          .collection('receipts')
+          .where('eventId', isEqualTo: eventId)
+          .limit(1)
+          .get();
+
+      if (query.docs.isNotEmpty) {
+        return ReceiptModel.fromFirestore(query.docs.first);
+      }
+    } catch (e) {
+      debugPrint('[EventService] getReceiptForEvent error: $e');
+    }
+    return null;
   }
 
   // ৪. ইভেন্টে লাইক / আনলাইক (Toggle Like)
