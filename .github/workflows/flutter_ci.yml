@@ -41,45 +41,47 @@ jobs:
         run: flutter test
 
       - name: Prepare Android config for CI
+        env:
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          # Ensure google-services.json is present for the Google Services gradle plugin
+          mkdir -p android/app
           if [ ! -f "android/app/google-services.json" ]; then
-            if [ -n "${{ secrets.GOOGLE_SERVICES_JSON }}" ]; then
+            if [ -n "$GOOGLE_SERVICES_JSON_B64" ]; then
               echo "Injecting google-services.json from secret..."
-              echo "${{ secrets.GOOGLE_SERVICES_JSON }}" | base64 -d > android/app/google-services.json
+              echo "$GOOGLE_SERVICES_JSON_B64" | base64 -d > android/app/google-services.json
             else
               echo "Creating mock google-services.json for headless CI APK build..."
               cat << 'EOF' > android/app/google-services.json
+          {
+            "project_info": {
+              "project_number": "123456789012",
+              "project_id": "dummy-campus-sports",
+              "storage_bucket": "dummy-campus-sports.appspot.com"
+            },
+            "client": [
               {
-                "project_info": {
-                  "project_number": "123456789012",
-                  "project_id": "dummy-campus-sports",
-                  "storage_bucket": "dummy-campus-sports.appspot.com"
+                "client_info": {
+                  "mobilesdk_app_id": "1:123456789012:android:abcdef1234567890",
+                  "android_client_info": {
+                    "package_name": "com.example.campus_sports_app"
+                  }
                 },
-                "client": [
+                "oauth_client": [],
+                "api_key": [
                   {
-                    "client_info": {
-                      "mobilesdk_app_id": "1:123456789012:android:abcdef1234567890",
-                      "android_client_info": {
-                        "package_name": "com.example.campus_sports_app"
-                      }
-                    },
-                    "oauth_client": [],
-                    "api_key": [
-                      {
-                        "current_key": "dummy_api_key_for_ci_build"
-                      }
-                    ],
-                    "services": {
-                      "appinvite_service": {
-                        "other_platform_oauth_client": []
-                      }
-                    }
+                    "current_key": "dummy_api_key_for_ci_build"
                   }
                 ],
-                "configuration_version": "1"
+                "services": {
+                  "appinvite_service": {
+                    "other_platform_oauth_client": []
+                  }
+                }
               }
-              EOF
+            ],
+            "configuration_version": "1"
+          }
+          EOF
             fi
           fi
 
